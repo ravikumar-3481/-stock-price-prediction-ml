@@ -1,0 +1,105 @@
+name: CI/CD & Auto-Merge
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, Validate & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "requirements.txt"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint with Ruff
+        run: ruff check src scripts api tests
+
+      - name: Check formatting with Ruff
+        run: ruff format --check src scripts api tests
+
+      - name: Validate project YAML config
+        run: |
+          python -c "
+          import yaml
+          cfg = yaml.safe_load(open('configs/project.yaml', encoding='utf-8'))
+          assert cfg['tickers']['benchmark'], 'Missing benchmark ticker'
+          assert cfg['tickers']['basket'], 'Ticker basket cannot be empty'
+          assert cfg['targets']['horizons_days'], 'Missing forecast horizons'
+          print('configs/project.yaml is valid!')
+          "
+
+      - name: Run pytest
+        run: |
+          set +e
+          pytest
+          code=$?
+          set -e
+          if [ "$code" -eq 5 ]; then
+            echo "::warning::No tests collected yet — add unit tests under tests/unit/."
+            exit 0
+          fi
+          exit "$code"
+
+  auto-merge:
+    name: Auto-Merge Passing PR
+    needs: ci
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Merge pull request (squash)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr merge "$PR_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --squash \
+            --delete-branch \
+            --match-head-commit "$PR_HEAD_SHA"
+
+  cd-placeholder:
+    name: Post-Merge CD Hook
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deployment ready
+        run: |
+          echo "CI passed on main (${GITHUB_SHA})."
+          echo "Add Docker build / Render / Railway / Vercel deploy step here in Phase 6."
