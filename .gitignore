@@ -1,6 +1,5 @@
 
-docs/
-
+task/
 .env
 .env.*
 *.local

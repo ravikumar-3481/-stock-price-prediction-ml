@@ -1,0 +1,43 @@
+project:
+  name: stock-price-prediction-ml
+  disclaimer: "Educational research project only — not financial advice."
+data:
+  source: yfinance
+  market: US                     
+  interval: 1d
+  start_date: "2016-01-01"       
+  end_date: null                
+tickers:
+  benchmark: "SPY"               
+  basket:
+    - symbol: "AAPL"
+      sector: "Technology"
+    - symbol: "MSFT"
+      sector: "Technology"
+    - symbol: "JPM"
+      sector: "Finance"
+    - symbol: "JNJ"
+      sector: "Healthcare"
+    - symbol: "PG"
+      sector: "Consumer Staples"
+    - symbol: "XOM"
+      sector: "Energy"
+targets:
+  primary: "log_return"        
+  secondary: "direction"        
+  horizons_days: [1, 5, 20]      
+validation:
+  strategy: "walk_forward"      
+  min_train_years: 4
+  test_window_days: 63           
+  step_days: 63
+backtest:
+  initial_capital: 10000
+  transaction_fee_bps: 10       
+  slippage_bps: 5               
+baselines:
+  ml:
+    - "naive_persistence"       
+    - "moving_average"
+  trading:
+    - "buy_and_hold"

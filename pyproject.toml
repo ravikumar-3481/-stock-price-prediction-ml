@@ -1,0 +1,18 @@
+[project]
+name = "stock-price-prediction-ml"
+version = "0.1.0"
+description = "Leak-free, explainable multi-model stock forecasting web application."
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "data", "models", "notebooks", "frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v --strict-markers"
